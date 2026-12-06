@@ -79,13 +79,18 @@ module.exports = {
   setupEleventy(eleventyConfig, context) {
     let resolve = createResolver(context.settings);
     const protectedPaths = new Set();
-    const overrides = readOverrides(context.settings.notePasswords, () => {});
-    for (const key of overrides.keys()) protectedPaths.add(key);
+    function syncOverrides() {
+      const overrides = readOverrides(context.settings.notePasswords, () => {});
+      for (const key of overrides.keys()) protectedPaths.add(key);
+    }
+    syncOverrides();
     if (eleventyConfig.addCollection) eleventyConfig.addCollection("gpNoteLockPaths", api => {
       for (const item of api.getAll()) {
         const props = item.data && item.data["dg-note-properties"];
         const marked = props && Object.prototype.hasOwnProperty.call(props, "lock") ? props.lock === true : item.data && item.data.lock === true;
-        if (item.url && marked) protectedPaths.add(normalizePath(item.url));
+        if (item.url && marked) {
+          try { protectedPaths.add(normalizePath(item.url)); } catch (_) {}
+        }
       }
       return [];
     });
@@ -95,7 +100,7 @@ module.exports = {
     eleventyConfig.on("eleventy.before", () => {
       resolve = createResolver(context.settings);
       protectedPaths.clear();
-      for (const key of overrides.keys()) protectedPaths.add(key);
+      syncOverrides();
     });
     eleventyConfig.addFilter("gpNoteLockPreviewPaths", () => safeJson(Array.from(protectedPaths)));
     // The garden's slot renderer uses synchronous Nunjucks for-loops.
@@ -113,26 +118,107 @@ module.exports = {
   filterDiscovery
 };
 
+function decodeXmlEntities(value) {
+  return String(value || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+function stripXmlNonMarkup(xml) {
+  return xml.replace(/<!\[CDATA\[[\s\S]*?\]\]>|<!--[\s\S]*?-->/g, "");
+}
+
+function isAtomEntryLocked(entryXml, locked) {
+  const markup = stripXmlNonMarkup(entryXml);
+  const linkPattern = /<link\b([^>]*)>/gi;
+  let match;
+  while ((match = linkPattern.exec(markup)) !== null) {
+    const attrs = match[1];
+    const hrefMatch = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+    if (hrefMatch) {
+      const href = decodeXmlEntities(hrefMatch[1] !== undefined ? hrefMatch[1] : hrefMatch[2]).trim();
+      if (href && locked(href)) return true;
+    }
+  }
+  const idPattern = /<id\b[^>]*>([\s\S]*?)<\/id>/gi;
+  while ((match = idPattern.exec(markup)) !== null) {
+    const idText = decodeXmlEntities(match[1]).trim();
+    if (idText && locked(idText)) return true;
+  }
+  return false;
+}
+
+function filterAtomFeed(xml, locked) {
+  let out = "";
+  let cursor = 0;
+  let index = 0;
+  const len = xml.length;
+  while (index < len) {
+    if (xml.startsWith("<![CDATA[", index)) {
+      const end = xml.indexOf("]]>", index + 9);
+      index = end === -1 ? len : end + 3;
+      continue;
+    }
+    if (xml.startsWith("<!--", index)) {
+      const end = xml.indexOf("-->", index + 4);
+      index = end === -1 ? len : end + 3;
+      continue;
+    }
+    if (xml[index] === "<" && /^<entry(?:\s|>|\/)/i.test(xml.slice(index, index + 8))) {
+      const start = index;
+      let scan = index + 6;
+      let entryEnd = -1;
+      while (scan < len) {
+        if (xml.startsWith("<![CDATA[", scan)) {
+          const end = xml.indexOf("]]>", scan + 9);
+          scan = end === -1 ? len : end + 3;
+          continue;
+        }
+        if (xml.startsWith("<!--", scan)) {
+          const end = xml.indexOf("-->", scan + 4);
+          scan = end === -1 ? len : end + 3;
+          continue;
+        }
+        if (xml[scan] === "<" && /^<\/entry\s*>/i.test(xml.slice(scan, scan + 16))) {
+          const closeMatch = /^<\/entry\s*>/i.exec(xml.slice(scan, scan + 16));
+          entryEnd = scan + closeMatch[0].length;
+          break;
+        }
+        scan++;
+      }
+      if (entryEnd !== -1) {
+        const entryXml = xml.slice(start, entryEnd);
+        if (isAtomEntryLocked(entryXml, locked)) {
+          out += xml.slice(cursor, start);
+          cursor = entryEnd;
+        }
+        index = entryEnd;
+        continue;
+      }
+    }
+    index++;
+  }
+  out += xml.slice(cursor);
+  return out;
+}
+
 function filterDiscovery(content, outputPath, protectedPaths, settings) {
   const target = String(outputPath || "").replace(/\\/g, "/");
   const locked = url => {
+    if (typeof url !== "string" || !url.trim()) return false;
     try { return protectedPaths.has(normalizePath(new URL(url, "https://garden.invalid").pathname)); }
     catch (_) { return false; }
   };
-  if (target.endsWith("/searchIndex.json") && settings.excludeLockedFromSearch !== false) {
+  if ((target === "searchIndex.json" || target.endsWith("/searchIndex.json")) && settings.excludeLockedFromSearch !== false) {
+    if (typeof content !== "string" || !content.trim()) return content;
     const entries = JSON.parse(content);
-    if (Array.isArray(entries)) return JSON.stringify(entries.filter(entry => !locked(entry.url)));
+    if (Array.isArray(entries)) return JSON.stringify(entries.filter(entry => !(entry && typeof entry.url === "string" && locked(entry.url))));
   }
-  if (target.endsWith("/feed.xml") && settings.excludeLockedFromFeed !== false && content.trim()) {
-    // node-html-parser is shipped by the current garden; keep Atom links self-closing.
-    const { parse } = require("node-html-parser");
-    const root = parse(content, { lowerCaseTagName: false, comment: true, voidTag: { tags: ["link"], closingSlash: true } });
-    root.querySelectorAll("entry").forEach(entry => {
-      const link = entry.querySelector("link");
-      const id = entry.querySelector("id");
-      if (locked(link && link.getAttribute("href") || id && id.textContent)) entry.remove();
-    });
-    return root.toString();
+  if ((target === "feed.xml" || target.endsWith("/feed.xml")) && settings.excludeLockedFromFeed !== false && typeof content === "string" && content.trim()) {
+    return filterAtomFeed(content, locked);
   }
   return content;
 }

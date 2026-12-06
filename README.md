@@ -4,9 +4,42 @@ A client-side password screen for casual privacy with optional navigation and se
 
 ![Note Lock (Casual Privacy) in a Digital Garden](screenshot.png)
 
+## What Note Lock Does (and Does Not) Hide
+
+Note Lock is a **client-side password screen** for casual privacy, not encryption or server-side access control.
+
+**Protected in normal browsing:**
+
+- **Page display:** Hides the note body, table of contents, and reading controls before first paint, even with slow connections or JavaScript disabled (JavaScript is required to unlock).
+- **Hover previews:** Replaces Digital Garden link previews for locked notes (including heading links) with a generic "Locked note" tooltip.
+- **Search and RSS/Atom feeds:** Excludes locked notes from `searchIndex.json` and `feed.xml` by default.
+- **Printing:** Blocks browser `Ctrl+P` / `Cmd+P` printing until the note is unlocked.
+
+**Still exposed (important limits):**
+
+- **Unencrypted HTML source:** The note's full text, `<title>`, embeds, and attachments remain in the published HTML and static files. Anyone using View Source, `curl`, or DevTools can read them without the password.
+- **Locked URL list in page source:** Every page on your site includes a list of all locked note paths (no passwords) so hover previews can be blocked without fetching those pages. Search and RSS exclusion does not hide a locked note's URL path from someone inspecting page source.
+- **Links and file browser:** Wikilinks in public notes and entries in the file tree sidebar (if enabled) remain visible.
+- **Passwords in source and offline guessing:** Configured passwords live in your site's plugin settings and source repository, and visitors receive a PBKDF2 verifier in HTML that can be guessed offline. Keep your garden source repository private and never reuse a sensitive password.
+- **HTTPS required to unlock:** Password checking uses browser Web Crypto, which requires `https://` (or `http://localhost` for local testing). Plain `http://` LAN previews or `file://` URLs will show a browser requirement error.
+
 ## Installation
 
-In Obsidian: Settings > Digital Garden > Plugins > Manage plugins > Browse & install. Until listed in the community gallery, use Install from GitHub with `koltensaccount/garden-plugin-note-lock`. A garden with current plugin support is required. Installation is file copying only; no setup scripts or dependencies need to run on the garden. Save settings and let the site rebuild.
+### In Obsidian (recommended)
+
+1. Open **Settings > Digital Garden > Plugins > Manage plugins > Browse & install**.
+2. Use **Install from GitHub** with `koltensaccount/garden-plugin-note-lock` (until listed in the community gallery).
+3. Save settings and let your site rebuild.
+
+Requires the Obsidian Digital Garden plugin and a garden template that supports Digital Garden plugins. Installation copies only the plugin files and requires no extra dependencies on your garden.
+
+### Local or manual garden install
+
+Clone this repository and copy the plugin files into your garden while preserving existing settings:
+
+```bash
+npm run install:garden -- /path/to/your-garden
+```
 
 ## Usage
 
@@ -22,33 +55,58 @@ Equivalent note frontmatter:
 lock: true
 ```
 
-The checkbox is read from Digital Garden's exported `dg-note-properties` metadata as well as legacy top-level frontmatter. It must be a real boolean, not the text "true". Configuring the shared password alone does not lock any notes, including the homepage.
+The `lock` property must be a true **Checkbox** (`lock: true` in YAML), not text like `lock: "true"`. Setting a shared password alone never locks any notes, including your homepage.
 
-For different passwords, the advanced JSON setting accepts exact published paths, not vault filenames. Copy the browser URL's path after opening the published note. Example: `{"/private-note/":"different passphrase"}`. A valid but wrong path does not lock a different note. Invalid JSON/entries are ignored with build warnings, rather than locking every page. Dot segments and encoded path separators are rejected; only an exact `/` intentionally selects the homepage. Because invalid overrides are ignored, use the checkbox workflow when you want a note to remain visibly locked even if settings are incomplete.
+If you check `lock` on a note without setting a shared password (or a per-note password for that path), visitors see a **Lock needs setup** screen with navigation hidden instead of a broken password box.
 
-Keep the garden source private: configured passwords are stored there. The client receives salted PBKDF2 verifiers, but content is still present in HTML, embeds, attachments and older caches. Optional search/feed filtering removes known locked entries, not every possible disclosure. Do not use sensitive/reused passwords. A selected note without a usable shared password shows **Lock needs setup**, not an unusable password field. Show file browser while locked is off by default. Head-time CSS hides note content and the TOC until successful unlock, including when runtime assets are delayed or JavaScript is disabled; JavaScript is required to enter a password.
+### Different passwords for specific notes (optional)
+
+To give certain notes their own password, enter a JSON object in **Different passwords by URL** mapping exact root-relative published paths to passphrases:
+
+```json
+{
+  "/private-note/": "different passphrase",
+  "/": "homepage passphrase"
+}
+```
+
+- Copy the path directly from your browser address bar (no domain name, query string, `#fragment`, or `..`).
+- Only an exact `"/"` locks the homepage.
+- Invalid JSON or invalid paths are ignored with a build warning rather than locking your entire site. Because invalid JSON rules leave a note unlocked, also check `lock` in the note if you want misconfigured notes to stay hidden behind a **Lock needs setup** screen.
 
 ## Settings
 
-Successful unlocks are remembered per published note in this browser using localStorage, without storing the typed password. Unchanged site rebuilds retain access; changing that note's effective password requires entering it again after the updated page is loaded. Notes with different passwords remain independent, and unlocking one shared-password note does not unlock all others. Clearing site storage, private browsing or blocked storage may require entering passwords again. Anyone using the same browser profile can read remembered notes, so avoid unlocking on shared/public devices. A note's public PBKDF2 salt is stable and note-specific to support this behavior. Saved markers are client-side convenience, not secure authentication; hover previews remain blocked even after unlocking.
+Configure these options in **Settings > Digital Garden > Plugins > Manage plugins > Note Lock**:
 
-| Key | Setting | Default |
-| --- | --- | --- |
-| `showFileBrowser` | Show file browser while locked | false |
-| `defaultPassword` | Shared password for selected notes | "" |
-| `notePasswords` | Different passwords by URL (advanced, optional) | "{}" |
-| `excludeLockedFromSearch` | Exclude locked notes from search | true |
-| `excludeLockedFromFeed` | Exclude locked notes from RSS | true |
+| Setting | Key | Default | What it does |
+| --- | --- | --- | --- |
+| Shared password for selected notes | `defaultPassword` | `""` | Password used for any note with `lock` checked (unless overridden by URL). |
+| Different passwords by URL (advanced, optional) | `notePasswords` | `"{}"` | Optional JSON map of exact published paths to per-note passphrases. |
+| Show file browser while locked | `showFileBrowser` | `false` | Keeps the file tree and navbar clickable while locked so visitors can leave a locked homepage. Search, page-panel, and print buttons stay hidden. |
+| Exclude locked notes from search | `excludeLockedFromSearch` | `true` | Removes locked notes from `searchIndex.json`. |
+| Exclude locked notes from RSS | `excludeLockedFromFeed` | `true` | Removes locked notes from the site's RSS/Atom feed (`feed.xml`). |
+
+## How Unlocking Works
+
+When a visitor enters the right password, their browser remembers that note as unlocked in `localStorage` without saving the typed password. Reloading the page or rebuilding your site with the same password keeps the note open; changing that note's password automatically requires visitors to enter the new password once the updated page loads. Unlocking one shared-password note does not unlock other notes, and notes with custom passwords stay independent. Clearing site storage or using private browsing resets remembered unlocks, and anyone sharing the same browser profile can view already-unlocked notes.
 
 ## Compatibility and Accessibility
 
-Locked notes show a generic notice instead of Digital Garden hover previews. Public previews and normal click-to-open/password entry still work. This also blocks the core preview cache and heading-fragment links. Update the plugin, rebuild the entire site, and reload already-open pages; old tabs may retain old preview content. Third-party preview implementations and direct HTML/attachment access are not secure access boundaries.
+- **Works with Digital Garden themes and navigation:** Uses your theme colors with light and dark fallbacks and keeps the file browser and top navbar usable when **Show file browser while locked** is enabled (search, page-panel, and print buttons stay hidden until unlock).
+- **Hover previews stay blocked:** Hovering internal links or backlinks to a locked note (including links to specific headings like `[[Note#Section]]` or cached previews) shows a generic "Locked note" notice instead of revealing content. Clicking the link still opens the password screen. Hover previews for locked notes remain blocked even after you unlock that note in a tab.
+- **Keyboard and screen-reader friendly:** Automatically focuses the password field, includes a show/hide password toggle, announces wrong passwords in a live status region, keeps `Escape` from dismissing the lock screen, scrolls cleanly around mobile keyboards, and moves focus into the note upon unlock. Browser `Ctrl+P` / `Cmd+P` printing is blocked while a note is locked.
+- **If you lock a previously public note:** Rebuild your full site and reload any already-open browser tabs so search, feeds, and cached hover previews update.
 
-Works alone and with the other reading plugins. Shared footer controls use the neutral `dg-nav-tools` convention, with a floating fallback when navigation is absent. Each plugin ships the helper it needs; none imports another plugin. Current Digital Garden uses full-document navigation. Initialization is idempotent. Native controls, accessible labels, focus outlines and appropriate ARIA states are retained. Print styles remain separate from screen preferences. Browser storage failures fall back safely.
+## FAQ
+
+- **Is this real security for sensitive data?** No. Note text remains in the published HTML and static files. Use Note Lock for casual friction (spoilers, rough drafts, private family links), not confidential secrets.
+- **Why does unlocking fail with a browser/HTTPS error when previewing locally?** Web Crypto only runs on `https://` or `http://localhost`. If you preview a local build over a LAN IP (`http://192.168...`) or `file://`, switch to `localhost` or HTTPS.
+- **What happens if I lock the homepage (`/`)?** Visitors land on the lock screen. Leave **Show file browser while locked** off for a full-page gate, or turn it on so visitors can still open public notes from the sidebar.
+- **Can visitors press `Escape` or print a locked note?** No. `Escape` does not dismiss the lock screen, and `Ctrl+P` / `Cmd+P` is blocked until the note is unlocked.
 
 ## Development
 
-Node 22+; `npm ci`, `npm run check`, `npm test`. Tests use Node's test runner and Playwright's driver with an installed Chrome/Edge browser (`CHROME_PATH` overrides discovery). CI uses Ubuntu's Chrome. Browser tests never invoke an OS print dialog. The plugin files are ready to copy directly into `src/plugins/note-lock/` in a current test garden. Real upstream integration and combination checks are reported in `VALIDATION.md`.
+Node 22+; run `npm ci`, `npm run check`, and `npm test`. Tests use Node's test runner and Playwright with an installed Chrome, Edge, or Playwright Chromium browser (`CHROME_PATH` overrides discovery; CI uses Ubuntu Chrome). Use `npm run install:garden -- /path/to/garden` to install into a local test garden. Upstream integration details are in [VALIDATION.md](VALIDATION.md).
 
 ## License
 

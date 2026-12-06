@@ -21,4 +21,21 @@ html:not(.dg-note-unlocked).dg-note-lock-navigation body .dg-rp-left-splitter { 
 html:not(.dg-note-unlocked).dg-note-lock-navigation body :is(.filetree-wrapper, .navbar) :is(.search-button, .page-panel-toggle, .dg-print-button),
 html:not(.dg-note-unlocked).dg-note-lock-navigation body :is(.filetree-wrapper, .navbar) :is(.search-button, .page-panel-toggle, .dg-print-button) * { visibility: hidden !important; pointer-events: none !important; }
 </style>
+<noscript><style>
+html:not(.dg-note-unlocked) body::before {
+  content: "This note is locked. Enable JavaScript to enter the password.";
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  font: 15px/1.5 system-ui, -apple-system, sans-serif;
+  background: var(--background-primary, #fff);
+  color: var(--text-normal, #111);
+  z-index: 9999;
+  visibility: visible !important;
+}
+</style></noscript>
 {% endif %}

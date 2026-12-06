@@ -28,12 +28,12 @@ Every nonempty subset of the six reading/layout plugins (63) was browser-tested 
 
 Eight separate stress scenarios passed: left-only, right-only, no panes, both collapsed across reading-width classes; reversible mouse snap and synthetic browser TouchEvents with preferred-width restoration; fold/TOC/progress/print cancellation; canvas; no headings. Console errors and uncaught page errors were asserted absent in final subset and stress runs, including the protected-note flow.
 
-`TZ=UTC npm test` in upstream: 390 tests passed. Without UTC, upstream's two date expectations fail in America/Chicago (388 pass); core was not changed to hide this timezone issue. Generated search/Atom outputs retain the public fixture and exclude the protected fixture; `xmllint --noout dist/feed.xml` passes.
+`TZ=UTC npm test` in upstream: 390 tests passed. Without UTC, upstream's two date expectations fail in non-UTC timezones (388 pass); core was not changed to hide this timezone issue. Generated search/Atom outputs retain the public fixture and exclude the protected fixture; `xmllint --noout dist/feed.xml` passes.
 
 ## Screenshot
 
-`screenshot.png` is a real screenshot captured from this current upstream test garden with synthetic public demonstration notes, not a generated/mock illustration.
+`screenshot.png` is a real browser capture of the plugin's rendered lock screen and navigation chrome using synthetic demonstration notes, not a generated illustration.
 
 ## Limits
 
-Chromium/Edge was exercised, not Firefox/WebKit or physical touch hardware. Native browser `dialog`, modern layout CSS and optional relative OKLCH are used; unsupported relative colors fall back to the theme accent. Accent contrast is checked against the primary background, not every possible third-party theme surface. Current core uses full-document navigation; disabling/uninstalling is supported through rebuild and page reload, not a hot-unload API. Third-party navigation replacements may require integration checks. No security boundary is provided by Note Lock.
+Chromium/Edge was exercised, not Firefox/WebKit or physical touch hardware. Native browser `dialog` and standard Digital Garden theme CSS variables (`--background-primary`, `--background-secondary`, `--background-modifier-form-field`, `--background-modifier-border`, `--text-normal`, `--text-muted`, `--interactive-accent`, `--text-on-accent`, `--text-error`) are used, with explicit light and dark fallback colors. Current core uses full-document navigation; disabling/uninstalling is supported through rebuild and page reload, not a hot-unload API. Third-party navigation replacements and third-party hover preview engines are outside Note Lock's integration guarantee. No security boundary is provided by Note Lock.

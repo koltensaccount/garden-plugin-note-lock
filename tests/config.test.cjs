@@ -126,3 +126,45 @@ test("hook registers a synchronous filter that emits the lock payload", () => {
   assert.equal(JSON.parse(value).iterations, 600000);
   assert(!value.includes("integration example"));
 });
+
+test("feed.xml excludes multi-link locked entries and preserves CDATA and self-closing tags", () => {
+  const protectedPaths = new Set(["/sec"]);
+  const feed = [
+    '<?xml version="1.0" encoding="utf-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom">',
+    '<title>Garden</title>',
+    '<entry><title>Public</title><category term="notes"/><link href="https://ex.com/pub/"/><id>https://ex.com/pub/</id><content type="html"><![CDATA[Public <tag> and </entry> text]]></content></entry>',
+    '<entry><title>Secret</title><link rel="enclosure" href="https://cdn.other.com/a.mp3"/><link rel="alternate" href="https://ex.com/sec/"/><id>https://ex.com/sec/</id></entry>',
+    '</feed>'
+  ].join("");
+  const result = filterDiscovery(feed, "dist/feed.xml", protectedPaths, {});
+  assert(!result.includes("<title>Secret</title>"), "Multi-link locked entry must be excluded");
+  assert(result.includes("<![CDATA[Public <tag> and </entry> text]]>"), "CDATA must remain intact");
+  assert(result.includes('<category term="notes"/>'), "Self-closing XML tags must remain intact");
+});
+
+test("empty searchIndex.json and null entries do not crash filterDiscovery", () => {
+  const protectedPaths = new Set(["/locked"]);
+  assert.equal(filterDiscovery("", "dist/searchIndex.json", protectedPaths, {}), "");
+  assert.equal(filterDiscovery("   ", "dist/searchIndex.json", protectedPaths, {}), "   ");
+  const mixed = JSON.stringify([null, {}, { url: "/public/" }, { url: "/locked/" }]);
+  assert.deepEqual(JSON.parse(filterDiscovery(mixed, "dist/searchIndex.json", protectedPaths, {})), [null, {}, { url: "/public/" }]);
+});
+
+test("watch rebuild picks up updated notePasswords overrides and ignores malformed collection URLs", () => {
+  let before, collect, transform;
+  const settings = { notePasswords: '{"/first/":"fixture only"}' };
+  require("../index.js").setupEleventy({
+    on(name, callback) { before = callback; },
+    addCollection(name, callback) { collect = callback; },
+    addTransform(name, callback) { transform = callback; },
+    addFilter() {}
+  }, { settings });
+  collect({ getAll: () => [{ url: "/bad/../path/", data: { lock: true } }] });
+  const content = JSON.stringify([{ url: "/first/" }, { url: "/second/" }]);
+  assert.deepEqual(JSON.parse(transform(content, "dist/searchIndex.json")), [{ url: "/second/" }]);
+  settings.notePasswords = '{"/second/":"fixture only"}';
+  before();
+  collect({ getAll: () => [] });
+  assert.deepEqual(JSON.parse(transform(content, "dist/searchIndex.json")), [{ url: "/first/" }]);
+});

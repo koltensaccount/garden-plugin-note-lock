@@ -1,65 +1,263 @@
-html.dg-note-locked:not(.dg-note-lock-navigation) body > :not(.dg-note-lock),
-html.dg-note-locked body :is(main.content, #page-panel, .sidebar, .toc-container, .page-panel-backdrop, .dg-reading-meta, .dg-reading-progress) { display: none !important; }
-html.dg-note-locked body > :not(.dg-note-lock),
-html.dg-note-locked body > :not(.dg-note-lock) * { visibility: hidden !important; }
-html.dg-note-locked.dg-note-lock-navigation body:not(.dg-rp-left-closed) .filetree-wrapper,
-html.dg-note-locked.dg-note-lock-navigation body:not(.dg-rp-left-closed) .filetree-wrapper *,
-html.dg-note-locked.dg-note-lock-navigation body .navbar,
-html.dg-note-locked.dg-note-lock-navigation body .navbar *,
-html.dg-note-locked.dg-note-lock-navigation body .fullpage-overlay,
-html.dg-note-locked.dg-note-lock-navigation body .dg-rp-restore-left,
-html.dg-note-locked.dg-note-lock-navigation body .dg-rp-restore-left *,
-html.dg-note-locked.dg-note-lock-navigation body .dg-rp-left-splitter { visibility: visible !important; }
-html.dg-note-locked.dg-note-lock-navigation body :is(.filetree-wrapper, .navbar) :is(.search-button, .page-panel-toggle, .dg-print-button),
-html.dg-note-locked.dg-note-lock-navigation body :is(.filetree-wrapper, .navbar) :is(.search-button, .page-panel-toggle, .dg-print-button) * { visibility: hidden !important; pointer-events: none !important; }
-.dg-note-lock {
+dialog.dg-note-lock {
+  --dg-nl-bg: var(--background-primary, #ffffff);
+  --dg-nl-surface: var(--background-modifier-form-field, var(--background-secondary, #f5f6f8));
+  --dg-nl-button-bg: var(--background-secondary, #eef0f3);
+  --dg-nl-border: var(--background-modifier-border, #cfd5dd);
+  --dg-nl-text: var(--text-normal, #181a1c);
+  --dg-nl-muted: var(--text-muted, #5c636e);
+  --dg-nl-accent: var(--interactive-accent, #2f6f5e);
+  --dg-nl-on-accent: var(--text-on-accent, #ffffff);
+  --dg-nl-error: var(--text-error, #c62828);
   position: fixed;
   inset: 0;
   margin: 0;
   width: 100%;
   height: 100dvh;
-  max-width: none !important;
-  max-height: none !important;
+  max-width: none;
+  max-height: none;
   padding: 24px;
   border: 0;
   box-sizing: border-box;
-  background: var(--background-primary, #fff);
-  color: var(--text-normal, #111);
+  background: var(--dg-nl-bg);
+  color: var(--dg-nl-text);
   overflow: auto;
 }
-.dg-note-lock[open] { display: flex; align-items: safe center; justify-content: center; }
-html.dg-note-lock-navigation .dg-note-lock {
+
+body.theme-dark dialog.dg-note-lock {
+  --dg-nl-bg: var(--background-primary, #181a1c);
+  --dg-nl-surface: var(--background-modifier-form-field, var(--background-secondary, #23262a));
+  --dg-nl-button-bg: var(--background-secondary, #262a2f);
+  --dg-nl-border: var(--background-modifier-border, #3a3f47);
+  --dg-nl-text: var(--text-normal, #f0f2f4);
+  --dg-nl-muted: var(--text-muted, #a0a7b0);
+  --dg-nl-accent: var(--interactive-accent, #5b8def);
+  --dg-nl-on-accent: var(--text-on-accent, #ffffff);
+  --dg-nl-error: var(--text-error, #f87171);
+}
+
+@media (prefers-color-scheme: dark) {
+  body:not(.theme-light) dialog.dg-note-lock {
+    --dg-nl-bg: var(--background-primary, #181a1c);
+    --dg-nl-surface: var(--background-modifier-form-field, var(--background-secondary, #23262a));
+    --dg-nl-button-bg: var(--background-secondary, #262a2f);
+    --dg-nl-border: var(--background-modifier-border, #3a3f47);
+    --dg-nl-text: var(--text-normal, #f0f2f4);
+    --dg-nl-muted: var(--text-muted, #a0a7b0);
+    --dg-nl-accent: var(--interactive-accent, #5b8def);
+    --dg-nl-on-accent: var(--text-on-accent, #ffffff);
+    --dg-nl-error: var(--text-error, #f87171);
+  }
+}
+
+dialog.dg-note-lock[open] {
+  display: flex;
+  align-items: safe center;
+  justify-content: center;
+}
+
+dialog.dg-note-lock:focus {
+  outline: none;
+}
+
+html.dg-note-lock-navigation dialog.dg-note-lock {
   left: var(--dg-note-lock-left-edge, 0px);
   top: var(--dg-note-lock-top-edge, 0px);
   width: calc(100% - var(--dg-note-lock-left-edge, 0px));
   height: calc(100dvh - var(--dg-note-lock-top-edge, 0px));
   z-index: 9;
 }
-html.dg-note-locked.dg-note-lock-navigation body .fullpage-overlay { z-index: 10; }
-.dg-note-lock-form { width: min(360px, 100%); }
-.dg-note-lock-symbol { color: var(--text-muted); margin-bottom: 20px; }
-.dg-note-lock-symbol .lucide { width: 28px; height: 28px; }
-.dg-note-lock .lucide + span { display: none; }
-.dg-note-lock h1 { margin: 0 0 8px !important; font-size: 24px !important; line-height: 1.3; }
-.dg-note-lock-caption { margin: 0 0 28px; color: var(--text-muted); font-size: 14px; }
-.dg-note-lock label { display: block; font-size: 13px; margin-bottom: 8px; }
-.dg-note-lock-entry { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px; gap: 8px; }
-.dg-note-lock-entry input { min-width: 0; width: 100%; height: 38px; box-sizing: border-box; }
-.dg-note-lock-entry button {
+
+html.dg-note-locked.dg-note-lock-navigation body :is(.navbar, .fullpage-overlay, .dg-rp-restore-left, .dg-rp-left-splitter) {
+  z-index: 10;
+}
+
+@media (min-width: 1000px) {
+  html.dg-note-locked.dg-note-lock-navigation body .filetree-wrapper {
+    z-index: 11;
+  }
+}
+
+html.dg-note-locked.dg-note-lock-navigation body .filetree-wrapper:is(.active, .is-open, [aria-expanded="true"]) {
+  z-index: 11;
+}
+
+dialog.dg-note-lock .dg-note-lock-form {
+  width: min(380px, 100%);
+}
+
+dialog.dg-note-lock .dg-note-lock-symbol {
+  color: var(--dg-nl-muted);
+  margin-bottom: 18px;
+}
+
+dialog.dg-note-lock .dg-note-lock-symbol .dg-note-lock-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+}
+
+dialog.dg-note-lock h1 {
+  margin: 0 0 8px;
+  font-size: 24px;
+  line-height: 1.3;
+  color: var(--dg-nl-text);
+}
+
+dialog.dg-note-lock .dg-note-lock-caption {
+  margin: 0 0 24px;
+  color: var(--dg-nl-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+dialog.dg-note-lock.dg-note-lock-error-mode .dg-note-lock-caption {
+  margin-bottom: 12px;
+}
+
+dialog.dg-note-lock label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 8px;
+  color: var(--dg-nl-text);
+}
+
+dialog.dg-note-lock .dg-note-lock-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px 44px;
+  gap: 8px;
+}
+
+dialog.dg-note-lock .dg-note-lock-entry input {
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: max(16px, 1rem);
+  line-height: 1.25;
+  background: var(--dg-nl-surface);
+  color: var(--dg-nl-text);
+  border: 1px solid var(--dg-nl-border);
+  border-radius: var(--radius-s, 6px);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+dialog.dg-note-lock .dg-note-lock-entry input:focus-visible {
+  outline: 2px solid var(--dg-nl-accent);
+  outline-offset: 2px;
+  border-color: var(--dg-nl-accent);
+}
+
+dialog.dg-note-lock .dg-note-lock-entry input[aria-invalid="true"] {
+  border-color: var(--dg-nl-error);
+}
+
+dialog.dg-note-lock .dg-note-lock-entry button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 38px;
-  padding: 0 !important;
-  border-radius: 4px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--dg-nl-border);
+  border-radius: var(--radius-s, 6px);
+  background: var(--dg-nl-button-bg);
+  color: var(--dg-nl-text);
   cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
 }
-.dg-note-lock-entry .lucide { width: 16px; height: 16px; }
-.dg-note-lock-submit { background: var(--interactive-accent) !important; color: var(--text-on-accent) !important; }
-.dg-note-lock-entry button:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
-.dg-note-lock-submit:disabled { opacity: 0.5; cursor: wait; }
-#dg-note-lock-status { min-height: 40px; margin: 10px 0 16px; font-size: 13px; color: var(--text-muted); overflow-wrap: anywhere; }
-.dg-note-lock-home { font-size: 13px; color: var(--text-muted); }
-@media print { .dg-note-lock { display: none !important; } }
-.dg-note-lock span[aria-hidden="true"] { font-family: system-ui, sans-serif; }
+
+dialog.dg-note-lock .dg-note-lock-entry .dg-note-lock-icon {
+  width: 18px;
+  height: 18px;
+}
+
+dialog.dg-note-lock .dg-note-lock-entry button.dg-note-lock-reveal[aria-pressed="true"] {
+  border-color: var(--dg-nl-accent);
+  color: var(--dg-nl-accent);
+}
+
+dialog.dg-note-lock .dg-note-lock-entry button.dg-note-lock-submit {
+  background: var(--dg-nl-accent);
+  color: var(--dg-nl-on-accent);
+  border-color: transparent;
+}
+
+dialog.dg-note-lock .dg-note-lock-entry button:focus-visible,
+dialog.dg-note-lock .dg-note-lock-home:focus-visible {
+  outline: 2px solid var(--dg-nl-accent);
+  outline-offset: 2px;
+}
+
+dialog.dg-note-lock .dg-note-lock-entry button.dg-note-lock-submit:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+dialog.dg-note-lock #dg-note-lock-status {
+  min-height: 20px;
+  margin: 10px 0 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--dg-nl-muted);
+  overflow-wrap: anywhere;
+}
+
+dialog.dg-note-lock #dg-note-lock-status[data-state="error"] {
+  color: var(--dg-nl-error);
+  font-weight: 500;
+}
+
+dialog.dg-note-lock.dg-note-lock-error-mode #dg-note-lock-status:empty {
+  display: none;
+}
+
+dialog.dg-note-lock .dg-note-lock-hint {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dg-nl-muted);
+}
+
+dialog.dg-note-lock .dg-note-lock-home {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--dg-nl-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.dg-note-lock .dg-note-lock-entry input,
+  dialog.dg-note-lock .dg-note-lock-entry button,
+  dialog.dg-note-lock .dg-note-lock-home {
+    transition: border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  dialog.dg-note-lock .dg-note-lock-reveal:hover {
+    border-color: var(--dg-nl-accent);
+  }
+  dialog.dg-note-lock .dg-note-lock-submit:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+  dialog.dg-note-lock .dg-note-lock-home:hover {
+    color: var(--dg-nl-text);
+  }
+}
+
+@media print {
+  dialog.dg-note-lock {
+    display: none !important;
+  }
+}
